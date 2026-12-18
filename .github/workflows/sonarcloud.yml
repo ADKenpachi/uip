@@ -42,6 +42,11 @@ jobs:
       - name: Generate coverage report (gcovr -> SonarQube format)
         run: gcovr --root . --object-directory tests --filter uip/ --filter apps/ --filter lib/ --sonarqube coverage.xml
 
+      - name: AMNESIA:33 proof of concept (CVE-2020-17437) with AddressSanitizer
+        # Dynamic test: a TCP segment with urgent pointer 0xFFFF crashes uIP,
+        # a vulnerability that the static analysis did not report
+        run: make -C tests poc CC="$UIP_CC" || echo "::warning::uIP crashed - urgent pointer vulnerability confirmed"
+
       - name: SonarQube Scan
         uses: SonarSource/sonarqube-scan-action@v9
         env:
