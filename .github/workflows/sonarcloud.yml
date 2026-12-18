@@ -16,6 +16,9 @@ jobs:
     runs-on: ubuntu-latest
     env:
       BUILD_WRAPPER_OUT_DIR: build_wrapper_output_directory
+      # uIP is 2006 C code: recent GCC (14+) turns its implicit declarations into
+      # errors, so we compile in gnu89 mode and keep them as warnings
+      UIP_CC: gcc -std=gnu89 -Wno-error=implicit-function-declaration -Wno-error=implicit-int -Wno-error=int-conversion -Wno-error=incompatible-pointer-types
     steps:
       - uses: actions/checkout@v7
         with:
@@ -30,7 +33,7 @@ jobs:
       - name: Build uIP (unix port) and unit tests with Build Wrapper
         run: |
           build-wrapper-linux-x86-64 --out-dir ${{ env.BUILD_WRAPPER_OUT_DIR }} \
-            bash -c "make -C unix clean && make -C unix && make -C tests clean && make -C tests test_uip"
+            bash -c 'make -C unix clean && make -C unix CC="$UIP_CC" && make -C tests clean && make -C tests test_uip CC="$UIP_CC"' 
 
       - name: Run unit tests
         # uIP has known bugs: a failing test must not stop the analysis
