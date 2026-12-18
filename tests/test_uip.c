@@ -158,6 +158,7 @@ static void test_tcp(void)
 int main(void)
 {
   uip_ipaddr_t ip;
+  setvbuf(stdout, NULL, _IONBF, 0); /* unbuffered: keep output even if uIP crashes */
   uip_init();
   uip_arp_init();
   uip_ipaddr(ip, 192, 168, 0, 2);
