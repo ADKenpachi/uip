@@ -1,0 +1,48 @@
+# CI-based SonarQube Cloud analysis for uIP 1.0 (TDO4 - Securing Embedded Software)
+# Build Wrapper records the real compilation -> compile_commands.json
+# Unit tests run with gcov -> gcovr converts the result for SonarQube (coverage)
+name: SonarQube Cloud analysis
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    types: [opened, synchronize, reopened]
+  workflow_dispatch:
+
+jobs:
+  sonarqube:
+    name: Build, test and analyze
+    runs-on: ubuntu-latest
+    env:
+      BUILD_WRAPPER_OUT_DIR: build_wrapper_output_directory
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Install Build Wrapper
+        uses: SonarSource/sonarqube-scan-action/install-build-wrapper@v9
+
+      - name: Install gcovr
+        run: pip install gcovr
+
+      - name: Build uIP (unix port) and unit tests with Build Wrapper
+        run: |
+          build-wrapper-linux-x86-64 --out-dir ${{ env.BUILD_WRAPPER_OUT_DIR }} \
+            bash -c "make -C unix clean && make -C unix && make -C tests clean && make -C tests test_uip"
+
+      - name: Run unit tests
+        # uIP has known bugs: a failing test must not stop the analysis
+        run: make -C tests test || echo "::warning::Some unit tests failed (known uIP bugs)"
+
+      - name: Generate coverage report (gcovr -> SonarQube format)
+        run: gcovr --root . --object-directory tests --filter uip/ --filter apps/ --filter lib/ --sonarqube coverage.xml
+
+      - name: SonarQube Scan
+        uses: SonarSource/sonarqube-scan-action@v9
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        with:
+          args: >
+            --define "sonar.cfamily.compile-commands=${{ env.BUILD_WRAPPER_OUT_DIR }}/compile_commands.json"
